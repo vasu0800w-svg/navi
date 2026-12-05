@@ -77,8 +77,12 @@ export function decideAction(counters: RunCounters, verdict: Verdict): Decision 
     };
   }
 
-  const level: 1 | 2 = counters.clarificationUsed || counters.hintCap === 1 || counters.hintsUsed < 1 ? 1 : 2;
-  return hint(level);
+  return hint(nextHintLevel(counters));
+}
+
+function nextHintLevel(counters: RunCounters): 1 | 2 {
+  if (counters.clarificationUsed || counters.hintCap === 1 || counters.hintsUsed < 1) return 1;
+  return 2;
 }
 
 function hint(level: 1 | 2): Decision {

@@ -472,4 +472,22 @@ describe("learning run", () => {
     expect(second.body.session.clarificationUsed).toBe(true);
     expect(second.body.session.solution).toBeNull();
   });
+
+  it("rejects a session id that is not 64 hex characters", async () => {
+    const app = createApp({ model });
+    const response = await request(app).get("/api/sessions/not-a-session");
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("invalid_session");
+  });
+
+  it("limits how many sessions one client can open", async () => {
+    const app = createApp({ model });
+    for (let i = 0; i < 100; i += 1) {
+      const created = await request(app).post("/api/sessions").send({});
+      expect(created.status).toBe(201);
+    }
+    const blocked = await request(app).post("/api/sessions").send({});
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error).toBe("rate_limited");
+  });
 });

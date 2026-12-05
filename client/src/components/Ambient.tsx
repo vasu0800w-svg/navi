@@ -163,26 +163,58 @@ export function Ambient() {
       const reach = Math.min(128, Math.max(76, Math.min(width, height) * 0.16));
       const shiftX = (pointer.x - 0.5) * 26;
       const shiftY = (pointer.y - 0.5) * 16;
+      const cell = reach;
+      const cols = Math.max(1, Math.ceil(width / cell));
+      const rows = Math.max(1, Math.ceil(height / cell));
+      const buckets = new Map<number, number[]>();
+      particles.forEach((item, index) => {
+        const cx = Math.min(cols - 1, Math.max(0, Math.floor(item.x / cell)));
+        const cy = Math.min(rows - 1, Math.max(0, Math.floor(item.y / cell)));
+        const key = cx + cy * cols;
+        const list = buckets.get(key);
+        if (list) list.push(index);
+        else buckets.set(key, [index]);
+      });
       let links = 0;
       context.lineWidth = 1;
-      for (let i = 0; i < particles.length && links < 380; i += 1) {
-        const left = particles[i];
-        let made = 0;
-        for (let j = i + 1; j < particles.length && made < 2 && links < 380; j += 1) {
-          const right = particles[j];
-          const dx = left.x - right.x;
-          const dy = left.y - right.y;
-          if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue;
-          const distance = Math.hypot(dx, dy);
-          if (distance > reach) continue;
-          const fade = (1 - distance / reach) * 0.28 * Math.min(left.alpha, right.alpha);
-          context.strokeStyle = `rgba(110, 230, 220, ${fade})`;
-          context.beginPath();
-          context.moveTo(left.x + shiftX * left.depth, left.y + shiftY * left.depth);
-          context.lineTo(right.x + shiftX * right.depth, right.y + shiftY * right.depth);
-          context.stroke();
-          made += 1;
-          links += 1;
+      for (const [key, list] of buckets) {
+        if (links >= 380) break;
+        const cx = key % cols;
+        const cy = Math.floor(key / cols);
+        const near: number[][] = [];
+        for (let oy = -1; oy <= 1; oy += 1) {
+          for (let ox = -1; ox <= 1; ox += 1) {
+            const nx = cx + ox;
+            const ny = cy + oy;
+            if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+            const bucket = buckets.get(nx + ny * cols);
+            if (bucket) near.push(bucket);
+          }
+        }
+        for (const i of list) {
+          if (links >= 380) break;
+          const left = particles[i];
+          let made = 0;
+          for (const bucket of near) {
+            if (made >= 2 || links >= 380) break;
+            for (const j of bucket) {
+              if (j <= i || made >= 2 || links >= 380) continue;
+              const right = particles[j];
+              const dx = left.x - right.x;
+              const dy = left.y - right.y;
+              if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue;
+              const distance = Math.hypot(dx, dy);
+              if (distance > reach) continue;
+              const fade = (1 - distance / reach) * 0.28 * Math.min(left.alpha, right.alpha);
+              context.strokeStyle = `rgba(110, 230, 220, ${fade})`;
+              context.beginPath();
+              context.moveTo(left.x + shiftX * left.depth, left.y + shiftY * left.depth);
+              context.lineTo(right.x + shiftX * right.depth, right.y + shiftY * right.depth);
+              context.stroke();
+              made += 1;
+              links += 1;
+            }
+          }
         }
       }
 

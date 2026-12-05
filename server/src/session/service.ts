@@ -13,6 +13,15 @@ export interface TurnInput {
   idempotencyKey: string;
 }
 
+function remember(session: Session, key: string, value: StoredResponse): void {
+  session.idempotency.set(key, value);
+  while (session.idempotency.size > 8) {
+    const oldest = session.idempotency.keys().next().value;
+    if (oldest === undefined || oldest === key) break;
+    session.idempotency.delete(oldest);
+  }
+}
+
 function envelope(session: Session, status = 200): StoredResponse {
   return { status, body: { session: toPublicSession(session) } };
 }
@@ -87,7 +96,7 @@ export async function submitTurn(
   if (cached) return cached;
   if (session.status === "completed" || session.turnCount >= 3) {
     const closed = { status: 409, body: { error: "run_complete", session: toPublicSession(session) } };
-    session.idempotency.set(input.idempotencyKey, closed);
+    remember(session, input.idempotencyKey, closed);
     return closed;
   }
 
@@ -162,7 +171,7 @@ export async function submitTurn(
   }
 
   const result = envelope(session);
-  session.idempotency.set(input.idempotencyKey, result);
+  remember(session, input.idempotencyKey, result);
   console.info(
     JSON.stringify({
       event: "turn",

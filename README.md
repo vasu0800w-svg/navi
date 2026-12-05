@@ -63,7 +63,18 @@ The app does not ask for a name, email, or account. Attempts stay in server memo
 npm test
 ```
 
-The suite uses a fake tutor. It does not call Gemini. It covers a complete first trace, an index without reasoning, a miss followed by a correct trace, a clarification that blocks Hint 2, blank and off-topic turns, prompt injection, a plain-language reveal, the Show Solution button, the third unsuccessful attempt, a rejected fourth turn, a double-click, provider failure, and a full reset.
+The suite uses a fake tutor. It does not call Gemini. It covers a complete first trace, an index without reasoning, a miss followed by a correct trace, a clarification that blocks Hint 2, blank and off-topic turns, prompt injection, a plain-language reveal, the Show Solution button, the third unsuccessful attempt, a rejected fourth turn, a double-click, provider failure, a full reset, a malformed session id, and the session-create rate limit.
+
+## Security and performance
+
+- Session ids are 64 hex characters. Anything else is rejected before the store is touched.
+- Creating a session is limited to 100 requests per client per hour. Turns, Show Solution, and Start New Run share a limit of 60 requests per client per 10 minutes.
+- Request bodies are capped at 32 KB. Learner text is capped at 1,000 characters, and control characters are stripped.
+- Idempotency keys are stored for the current run only, and only the latest eight are kept. Expired sessions are dropped from memory.
+- Each session handles one request at a time, so a double-click cannot spend two turns.
+- Helmet sets a content security policy, `no-referrer`, and a locked-down permissions policy. The API key is read only on the server.
+- The production image compiles the client and bundles the server, then installs production dependencies only. Hashed assets are cached; `index.html` is not.
+- The background animation looks up nearby particles in a spatial grid instead of comparing every pair.
 
 ## Layout
 
