@@ -82,11 +82,16 @@ The suite uses a fake tutor. It does not call Gemini. It covers a complete first
 
 ## Layout
 
-- `contracts` — Zod schemas for model output and the public session
-- `server` — Express, the state machine, assessment, and the only Gemini client
-- `client` — React, Vite, and Tailwind
+Each folder has one job.
 
-The reference trace lives in `server/src/concept/card.ts`. The browser receives it only after a reveal.
+- `contracts` — Zod schemas shared by the server and the browser
+- `server/src/concept` — the exercise. The reference trace stays here until a reveal
+- `server/src/assess` — the scoring rules. Gemini cannot change a verdict
+- `server/src/session` — the run, the turn limits, and the public response
+- `server/src/http` — validation, rate limits, and routes
+- `server/src/ai` — tutoring sentences, with a labelled fallback when Gemini fails
+- `client/src/components` — the screens
+- `client/src/useLearningSession.ts` — the learner's run on the page
 
 ## Demo path
 

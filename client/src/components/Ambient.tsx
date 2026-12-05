@@ -181,38 +181,34 @@ export const Ambient = memo(function Ambient() {
         if (links >= 380) break;
         const cx = key % cols;
         const cy = Math.floor(key / cols);
-        const near: number[][] = [];
-        for (let oy = -1; oy <= 1; oy += 1) {
-          for (let ox = -1; ox <= 1; ox += 1) {
-            const nx = cx + ox;
-            const ny = cy + oy;
-            if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
-            const bucket = buckets.get(nx + ny * cols);
-            if (bucket) near.push(bucket);
-          }
-        }
         for (const i of list) {
           if (links >= 380) break;
           const left = particles[i];
           let made = 0;
-          for (const bucket of near) {
-            if (made >= 2 || links >= 380) break;
-            for (const j of bucket) {
-              if (j <= i || made >= 2 || links >= 380) continue;
-              const right = particles[j];
-              const dx = left.x - right.x;
-              const dy = left.y - right.y;
-              if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue;
-              const distance = Math.hypot(dx, dy);
-              if (distance > reach) continue;
-              const fade = (1 - distance / reach) * 0.28 * Math.min(left.alpha, right.alpha);
-              context.strokeStyle = `rgba(110, 230, 220, ${fade})`;
-              context.beginPath();
-              context.moveTo(left.x + shiftX * left.depth, left.y + shiftY * left.depth);
-              context.lineTo(right.x + shiftX * right.depth, right.y + shiftY * right.depth);
-              context.stroke();
-              made += 1;
-              links += 1;
+          for (let oy = -1; oy <= 1 && made < 2 && links < 380; oy += 1) {
+            for (let ox = -1; ox <= 1 && made < 2 && links < 380; ox += 1) {
+              const nx = cx + ox;
+              const ny = cy + oy;
+              if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+              const bucket = buckets.get(nx + ny * cols);
+              if (!bucket) continue;
+              for (const j of bucket) {
+                if (j <= i || made >= 2 || links >= 380) continue;
+                const right = particles[j];
+                const dx = left.x - right.x;
+                const dy = left.y - right.y;
+                if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue;
+                const distance = Math.hypot(dx, dy);
+                if (distance > reach) continue;
+                const fade = (1 - distance / reach) * 0.28 * Math.min(left.alpha, right.alpha);
+                context.strokeStyle = `rgba(110, 230, 220, ${fade})`;
+                context.beginPath();
+                context.moveTo(left.x + shiftX * left.depth, left.y + shiftY * left.depth);
+                context.lineTo(right.x + shiftX * right.depth, right.y + shiftY * right.depth);
+                context.stroke();
+                made += 1;
+                links += 1;
+              }
             }
           }
         }

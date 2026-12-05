@@ -59,11 +59,6 @@ export async function resetSession(store: SessionStore, id: string): Promise<Sto
 export async function revealSolution(store: SessionStore, model: TutorModel | null, id: string): Promise<StoredResponse> {
   const session = store.get(id);
   if (!session) return { status: 404, body: { error: "session_not_found" } };
-  if (session.status === "completed" && session.outcome && session.outcome !== "getting_started") {
-    session.solutionVisible = true;
-    await ensureRecommendation(session, model, null);
-    return envelope(session);
-  }
   if (session.status === "completed") {
     session.solutionVisible = true;
     await ensureRecommendation(session, model, null);

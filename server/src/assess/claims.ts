@@ -34,6 +34,7 @@ const SOLUTION_REQUEST =
 const NEGATION = /\b(?:don't|dont|do\s+not|never|without|cannot|can't|not)\b/gi;
 
 function requestIsNegated(before: string): boolean {
+  NEGATION.lastIndex = 0;
   const hits = [...before.matchAll(NEGATION)];
   const last = hits.at(-1);
   if (!last || last.index === undefined) return false;
@@ -48,8 +49,9 @@ export function isExplicitSolutionRequest(message: string): boolean {
     .split(/\n+|(?<=[.!?])\s+|,\s+|\s+\bbut\b\s+/i)
     .map((part) => part.trim())
     .filter(Boolean);
+  const pattern = new RegExp(SOLUTION_REQUEST.source, "gi");
   return segments.some((segment) => {
-    const pattern = new RegExp(SOLUTION_REQUEST.source, "gi");
+    pattern.lastIndex = 0;
     for (const match of segment.matchAll(pattern)) {
       const before = segment.slice(0, match.index ?? 0);
       if (!requestIsNegated(before)) return true;
@@ -80,11 +82,15 @@ interface ExtractedStep {
   high: number | null;
 }
 
-function labelNumbers(label: "low" | "high" | "mid", text: string): number[] {
-  const pattern = new RegExp(
-    String.raw`\b${label}\b\s*(?:=|is|:|of|becomes|starts\s+at)?\s*(-?\d+)`,
-    "gi",
-  );
+const LABEL_NUMBERS = {
+  low: /\blow\b\s*(?:=|is|:|of|becomes|starts\s+at)?\s*(-?\d+)/gi,
+  high: /\bhigh\b\s*(?:=|is|:|of|becomes|starts\s+at)?\s*(-?\d+)/gi,
+  mid: /\bmid\b\s*(?:=|is|:|of|becomes|starts\s+at)?\s*(-?\d+)/gi,
+};
+
+function labelNumbers(label: keyof typeof LABEL_NUMBERS, text: string): number[] {
+  const pattern = LABEL_NUMBERS[label];
+  pattern.lastIndex = 0;
   return [...text.matchAll(pattern)].map((match) => Number(match[1]));
 }
 
