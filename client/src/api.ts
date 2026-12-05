@@ -2,6 +2,15 @@ import type { PublicSession } from "@companion/contracts";
 
 const SESSION_KEY = "companion.sessionId";
 
+function explain(error: string | undefined, fallback: string): string {
+  if (error === "rate_limited") return "Too many requests. Wait a minute, then try again.";
+  if (error === "invalid_request" || error === "invalid_json") return "That message could not be read. Write it again.";
+  if (error === "busy") return "Navi is busy. Wait a moment, then start again.";
+  if (error === "run_complete") return "This run is already finished.";
+  if (error === "session_not_found") return "This run expired. Start a new one.";
+  return fallback;
+}
+
 async function read(response: Response): Promise<{ session?: PublicSession; error?: string }> {
   return (await response.json()) as { session?: PublicSession; error?: string };
 }
@@ -9,7 +18,7 @@ async function read(response: Response): Promise<{ session?: PublicSession; erro
 export async function createSession(): Promise<PublicSession> {
   const response = await fetch("/api/sessions", { method: "POST" });
   const body = await read(response);
-  if (!body.session) throw new Error(body.error ?? "Could not start a run");
+  if (!body.session) throw new Error(explain(body.error, "Could not start a run"));
   sessionStorage.setItem(SESSION_KEY, body.session.id);
   return body.session;
 }
@@ -54,21 +63,21 @@ export async function submitTurn(
     body: JSON.stringify(payload),
   });
   const body = await read(response);
-  if (!body.session) throw new Error(body.error ?? "The turn could not be sent");
+  if (!body.session) throw new Error(explain(body.error, "The turn could not be sent"));
   return body.session;
 }
 
 export async function showSolution(id: string): Promise<PublicSession> {
   const response = await fetch(`/api/sessions/${id}/solution`, { method: "POST" });
   const body = await read(response);
-  if (!body.session) throw new Error(body.error ?? "The solution could not be opened");
+  if (!body.session) throw new Error(explain(body.error, "The solution could not be opened"));
   return body.session;
 }
 
 export async function startNewRun(id: string): Promise<PublicSession> {
   const response = await fetch(`/api/sessions/${id}/reset`, { method: "POST" });
   const body = await read(response);
-  if (!body.session) throw new Error(body.error ?? "The run could not be reset");
+  if (!body.session) throw new Error(explain(body.error, "The run could not be reset"));
   sessionStorage.setItem(SESSION_KEY, body.session.id);
   return body.session;
 }

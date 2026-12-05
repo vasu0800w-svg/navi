@@ -40,7 +40,9 @@ async function ensureRecommendation(session: Session, model: TutorModel | null, 
 }
 
 export async function createSession(store: SessionStore): Promise<StoredResponse> {
-  return { status: 201, body: { session: toPublicSession(store.create()) } };
+  const session = store.create();
+  if (!session) return { status: 503, body: { error: "busy" } };
+  return { status: 201, body: { session: toPublicSession(session) } };
 }
 
 export async function readSession(store: SessionStore, id: string): Promise<StoredResponse> {

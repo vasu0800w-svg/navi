@@ -60,14 +60,14 @@ export function Conversation({
   return (
     <section className="flex min-h-[32rem] flex-col rounded-3xl border border-line bg-graphite" aria-label="Conversation with Navi">
       <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-        <Logo className="h-8 w-8" title="Navi" />
+        <Logo className="h-8 w-8" title="" />
         <div>
           <h2 className="font-display text-lg">Navi</h2>
           <p className="text-xs text-mute">Asks about this binary search only.</p>
         </div>
       </div>
 
-      <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
+      <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4" aria-live="polite" aria-relevant="additions">
         {session && session.timeline.length === 0 && !revealNote ? (
           <div className="enter rounded-2xl border border-dashed border-line p-4">
             <p className="text-sm leading-relaxed text-mute">
@@ -83,6 +83,7 @@ export function Conversation({
                   className="rounded-2xl border border-line bg-panel px-3 py-2 text-left text-sm text-ink hover:border-teal/60 disabled:opacity-40"
                 >
                   {example}
+                  <span className="sr-only"> Fills the message. Does not send.</span>
                 </button>
               ))}
             </div>
@@ -198,6 +199,7 @@ export function Conversation({
             className="rounded-full border border-line px-3 py-2 text-sm hover:border-teal/60 disabled:opacity-40"
           >
             Show solution
+            <span className="sr-only"> Opens the worked solution and ends an open run. Does not use a turn.</span>
           </button>
           <button
             type="button"

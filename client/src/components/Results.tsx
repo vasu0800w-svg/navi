@@ -31,7 +31,7 @@ interface ResultsProps {
 export function Results({ session, onReset, busy }: ResultsProps) {
   if (!session.outcome) return null;
   return (
-    <section className="enter rounded-3xl border border-teal/40 bg-[#10211f] p-5" aria-labelledby="result-title">
+    <section className="enter rounded-3xl border border-teal/40 bg-[#10211f] p-5" aria-labelledby="result-title" aria-live="polite">
       <p className="text-xs uppercase tracking-[0.16em] text-teal">This run</p>
       <h2 id="result-title" className="mt-2 font-display text-3xl">
         {titles[session.outcome]}

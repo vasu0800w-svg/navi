@@ -27,8 +27,8 @@ interface WorkspaceProps {
 function Meter({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-[11px] uppercase tracking-[0.14em] text-mute">{label}</p>
-      <p className="font-display text-lg">{value}</p>
+      <dt className="text-[11px] uppercase tracking-[0.14em] text-mute">{label}</dt>
+      <dd className="font-display text-lg">{value}</dd>
     </div>
   );
 }
@@ -47,18 +47,18 @@ export function Workspace(props: WorkspaceProps) {
       </a>
       <header className="border-b border-line bg-[#07090c]/95">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <button type="button" onClick={props.onHome} className="flex items-center gap-3">
-            <Logo />
+          <button type="button" onClick={props.onHome} aria-label="NAVI, back to the start" className="flex items-center gap-3">
+            <Logo title="" />
             <span className="text-left">
               <span className="block font-display text-lg leading-none">NAVI</span>
               <span className="text-xs text-mute">Find your way to understanding.</span>
             </span>
           </button>
-          <div className="flex gap-6" aria-label="Run limits">
+          <dl className="flex gap-6" aria-label="Run limits">
             <Meter label="Turns" value={session ? `${session.turnCount} / 3` : "—"} />
             <Meter label="Hints" value={session ? `${session.hintsUsed} / ${session.hintCap}` : "—"} />
             <Meter label="Question" value={session ? (session.clarificationUsed ? "Used" : "Open") : "—"} />
-          </div>
+          </dl>
         </div>
       </header>
 

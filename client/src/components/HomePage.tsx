@@ -27,9 +27,9 @@ export function HomePage({ canContinue, onStart, onHow }: HomePageProps) {
     <div className="enter">
       <header className="border-b border-line/70 bg-[#07090c]/92">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
-        <a href="#top" className="flex items-center gap-3">
-          <Logo />
-          <span className="font-display text-lg tracking-wide">NAVI</span>
+        <a href="#top" className="flex items-center gap-3" aria-label="NAVI">
+          <Logo title="" />
+          <span className="font-display text-lg tracking-wide" aria-hidden="true">NAVI</span>
         </a>
         <nav className="flex items-center gap-3 text-sm">
           <button type="button" onClick={onHow} className="rounded-full px-3 py-2 text-mute hover:text-ink">
@@ -65,6 +65,7 @@ export function HomePage({ canContinue, onStart, onHow }: HomePageProps) {
           <div className="rounded-3xl border border-line bg-graphite p-5">
             <p className="text-xs uppercase tracking-[0.16em] text-mute">The exercise you will open</p>
             <p className="mt-3 font-display text-2xl">Find 31 in a sorted array.</p>
+            <p className="sr-only">Sorted preview: 3, 8, 12, 17, 23, 31, 38, 42, 56. Indexes 0 through 8.</p>
             <div className="mt-5 grid grid-cols-9 gap-1.5" aria-hidden="true">
               {[3, 8, 12, 17, 23, 31, 38, 42, 56].map((value, index) => (
                 <div key={value} className="rounded-xl border border-line bg-panel py-3 text-center">

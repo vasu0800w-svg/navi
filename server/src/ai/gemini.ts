@@ -64,6 +64,8 @@ class GeminiTutor implements TutorModel {
             contents: [{ role: "user", parts: [{ text: user }] }],
             generationConfig: {
               temperature: 0.4,
+              maxOutputTokens: 600,
+              candidateCount: 1,
               responseMimeType: "application/json",
             },
           }),
@@ -77,6 +79,7 @@ class GeminiTutor implements TutorModel {
       };
       const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
       if (!text.trim()) throw new GeminiError("Gemini returned an empty response", response.status);
+      if (text.length > 12_000) throw new GeminiError("Gemini response was too large", response.status);
       return text;
     } catch (error) {
       if (error instanceof GeminiError) throw error;

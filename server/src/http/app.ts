@@ -1,8 +1,10 @@
+import compression from "compression";
 import cors from "cors";
-import express, { type Request, type Response } from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
+import { TurnRequestSchema } from "@companion/contracts";
 import type { TutorModel } from "../ai/types.js";
 import type { Marks } from "../assess/claims.js";
 import {
@@ -57,25 +59,51 @@ function cleanKey(value: string): string {
   return value.replace(/[^\w.:-]/g, "").slice(0, 80);
 }
 
-function turnInput(req: Request): TurnInput {
-  const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
+function turnInput(req: Request): TurnInput | null {
+  const parsed = TurnRequestSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return null;
+  const body = parsed.data;
   const header = cleanKey(req.get("Idempotency-Key") ?? "");
-  const fromBody = typeof body.idempotencyKey === "string" ? cleanKey(body.idempotencyKey) : "";
+  const fromBody = body.idempotencyKey ? cleanKey(body.idempotencyKey) : "";
   return {
-    message: cleanMessage(body.message),
-    proposedIndex: integerInRange(body.proposedIndex),
+    message: cleanMessage(body.message ?? ""),
+    proposedIndex: body.proposedIndex ?? null,
     marks: marksFrom(body.marks),
     idempotencyKey: header || fromBody || randomBytes(16).toString("hex"),
   };
 }
 
-export function createApp(options: { model: TutorModel | null; staticDir?: string }) {
-  const store = new SessionStore();
+function runSerialized(
+  res: Response,
+  id: string,
+  allowed: boolean,
+  task: () => Promise<{ status: number; body: unknown }>,
+  failure: string,
+): void {
+  if (!requireSessionId(id, res)) return;
+  if (!allowed) {
+    rejectLimited(res);
+    return;
+  }
+  enqueue(id, task)
+    .then((result) => {
+      if (!res.headersSent) res.status(result.status).json(result.body);
+    })
+    .catch((error: unknown) => {
+      console.error(error instanceof Error ? error.name : failure);
+      if (!res.headersSent) res.status(500).json({ error: failure });
+    });
+}
+
+export function createApp(options: { model: TutorModel | null; staticDir?: string; maxSessions?: number }) {
+  const store = new SessionStore(options.maxSessions);
   const allowCreate = createLimiter(100, 60 * 60 * 1000);
+  const allowRead = createLimiter(180, 10 * 60 * 1000);
   const allowMutation = createLimiter(60, 10 * 60 * 1000);
   const app = express();
-  app.set("trust proxy", 1);
+  if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
   app.disable("x-powered-by");
+  app.use(compression());
   app.use(
     helmet({
       referrerPolicy: { policy: "no-referrer" },
@@ -110,7 +138,11 @@ export function createApp(options: { model: TutorModel | null; staticDir?: strin
       maxAge: 600,
     }),
   );
-  app.use(express.json({ limit: "32kb" }));
+  app.use(express.json({ limit: "32kb", strict: true }));
+  app.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  });
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true });
@@ -127,58 +159,37 @@ export function createApp(options: { model: TutorModel | null; staticDir?: strin
 
   app.get("/api/sessions/:id", async (req, res) => {
     if (!requireSessionId(req.params.id, res)) return;
+    if (!allowRead(clientKey(req))) {
+      rejectLimited(res);
+      return;
+    }
     const result = await readSession(store, req.params.id);
     res.status(result.status).json(result.body);
   });
 
   app.post("/api/sessions/:id/turns", (req, res) => {
-    if (!requireSessionId(req.params.id, res)) return;
+    const id = req.params.id;
+    if (!requireSessionId(id, res)) return;
     if (!allowMutation(clientKey(req))) {
       rejectLimited(res);
       return;
     }
-    const id = req.params.id;
     const input = turnInput(req);
-    enqueue(id, () => submitTurn(store, options.model, id, input))
-      .then((result) => {
-        res.status(result.status).json(result.body);
-      })
-      .catch((error: unknown) => {
-        console.error(error instanceof Error ? error.name : "turn_failed");
-        res.status(500).json({ error: "turn_failed" });
-      });
+    if (!input) {
+      res.status(400).json({ error: "invalid_request" });
+      return;
+    }
+    runSerialized(res, id, true, () => submitTurn(store, options.model, id, input), "turn_failed");
   });
 
   app.post("/api/sessions/:id/solution", (req, res) => {
-    if (!requireSessionId(req.params.id, res)) return;
-    if (!allowMutation(clientKey(req))) {
-      rejectLimited(res);
-      return;
-    }
-    enqueue(req.params.id, () => revealSolution(store, options.model, req.params.id))
-      .then((result) => {
-        res.status(result.status).json(result.body);
-      })
-      .catch((error: unknown) => {
-        console.error(error instanceof Error ? error.name : "reveal_failed");
-        res.status(500).json({ error: "reveal_failed" });
-      });
+    const id = req.params.id;
+    runSerialized(res, id, allowMutation(clientKey(req)), () => revealSolution(store, options.model, id), "reveal_failed");
   });
 
   app.post("/api/sessions/:id/reset", (req, res) => {
-    if (!requireSessionId(req.params.id, res)) return;
-    if (!allowMutation(clientKey(req))) {
-      rejectLimited(res);
-      return;
-    }
-    enqueue(req.params.id, () => resetSession(store, req.params.id))
-      .then((result) => {
-        res.status(result.status).json(result.body);
-      })
-      .catch((error: unknown) => {
-        console.error(error instanceof Error ? error.name : "reset_failed");
-        res.status(500).json({ error: "reset_failed" });
-      });
+    const id = req.params.id;
+    runSerialized(res, id, allowMutation(clientKey(req)), () => resetSession(store, id), "reset_failed");
   });
 
   if (options.staticDir) {
@@ -187,7 +198,13 @@ export function createApp(options: { model: TutorModel | null; staticDir?: strin
         index: false,
         maxAge: "1h",
         setHeaders(res, filePath) {
-          if (filePath.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache");
+          if (filePath.endsWith("index.html")) {
+            res.setHeader("Cache-Control", "no-cache");
+            return;
+          }
+          if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          }
         },
       }),
     );
@@ -196,9 +213,27 @@ export function createApp(options: { model: TutorModel | null; staticDir?: strin
         next();
         return;
       }
+      if (req.path.startsWith("/assets/") || path.extname(req.path)) {
+        res.status(404).type("text/plain").send("Not found");
+        return;
+      }
+      res.setHeader("Cache-Control", "no-cache");
       res.sendFile(path.join(options.staticDir as string, "index.html"));
     });
   }
+
+  app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+      next(error);
+      return;
+    }
+    const status =
+      typeof error === "object" && error !== null && "status" in error && typeof error.status === "number"
+        ? error.status
+        : 500;
+    const safe = status >= 400 && status < 600 ? status : 500;
+    res.status(safe).json({ error: safe === 400 ? "invalid_json" : "server_error" });
+  });
 
   return app;
 }

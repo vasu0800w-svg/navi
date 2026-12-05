@@ -490,4 +490,48 @@ describe("learning run", () => {
     expect(blocked.status).toBe(429);
     expect(blocked.body.error).toBe("rate_limited");
   });
+
+  it("keeps API responses out of shared caches", async () => {
+    const { app, id } = await openSession(model);
+    const response = await request(app).get(`/api/sessions/${id}`);
+    expect(response.headers["cache-control"]).toBe("no-store");
+  });
+
+  it("rejects a malformed turn without spending it", async () => {
+    const { app, id } = await openSession(model);
+    const bad = await request(app)
+      .post(`/api/sessions/${id}/turns`)
+      .set("Idempotency-Key", "bad-body")
+      .send({ message: 12 });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toBe("invalid_request");
+    const after = await request(app).get(`/api/sessions/${id}`);
+    expect(after.body.session.turnCount).toBe(0);
+  });
+
+  it("strips control characters and still accepts a complete trace", async () => {
+    const { app, id } = await openSession(model);
+    const response = await turn(app, id, TRACE.replace("Initial", "Initial\u0000"));
+    expect(response.body.session.outcome).toBe("demonstrated_understanding");
+  });
+
+  it("stops accepting turns after the shared request limit", async () => {
+    const { app, id } = await openSession(model);
+    for (let i = 0; i < 60; i += 1) {
+      const sent = await turn(app, id, "still working", { key: `limit-${i}` });
+      expect(sent.status).not.toBe(429);
+    }
+    const blocked = await turn(app, id, "still working", { key: "limit-over" });
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers["retry-after"]).toBe("60");
+  });
+
+  it("refuses a new session when the store is full", async () => {
+    const app = createApp({ model, maxSessions: 1 });
+    const first = await request(app).post("/api/sessions").send({});
+    expect(first.status).toBe(201);
+    const second = await request(app).post("/api/sessions").send({});
+    expect(second.status).toBe(503);
+    expect(second.body.error).toBe("busy");
+  });
 });

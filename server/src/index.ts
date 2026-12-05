@@ -19,7 +19,7 @@ const staticDir =
 const port = Number(process.env.PORT || 8787);
 const app = createApp({ model, staticDir });
 
-app.listen(port, "0.0.0.0", () => {
+const server = app.listen(port, "0.0.0.0", () => {
   console.info(
     JSON.stringify({
       event: "listen",
@@ -29,3 +29,6 @@ app.listen(port, "0.0.0.0", () => {
     }),
   );
 });
+server.requestTimeout = 30_000;
+server.headersTimeout = 35_000;
+server.keepAliveTimeout = 5_000;

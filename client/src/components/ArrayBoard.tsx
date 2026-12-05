@@ -66,6 +66,7 @@ export function ArrayBoard({
               type="button"
               role="radio"
               aria-checked={mode === item.id}
+              aria-label={`${item.label}. ${item.hint}`}
               title={item.hint}
               disabled={disabled || Boolean(solution)}
               onClick={() => onMode(item.id)}
@@ -130,7 +131,7 @@ export function ArrayBoard({
         </div>
       </div>
       {reversed ? (
-        <p className="mt-2 text-sm text-amber">Low is to the right of high, so this range is empty.</p>
+        <p className="mt-2 text-sm text-amber" role="status">Low is to the right of high, so this range is empty.</p>
       ) : null}
       {hasRange && !reversed ? (
         <p className="mt-2 text-sm text-mute">
@@ -147,7 +148,7 @@ export function ArrayBoard({
           >
             Previous inspection
           </button>
-          <p className="text-sm">
+          <p className="text-sm" aria-live="polite">
             Inspection {step.iteration}: low {step.low}, high {step.high}, mid {step.mid} holds {step.value}. {comparisonLabel(step.comparison)}. Update: {step.update}.
           </p>
           <button

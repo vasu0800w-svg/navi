@@ -7,9 +7,12 @@ export class SessionStore {
   private readonly sessions = new Map<string, Session>();
   private nextSweep = 0;
 
-  create(): Session {
+  constructor(private readonly maxSessions = 2000) {}
+
+  create(): Session | null {
     const now = Date.now();
     this.sweep(now);
+    if (this.sessions.size >= this.maxSessions) return null;
     const session: Session = {
       id: randomBytes(32).toString("hex"),
       createdAt: now,

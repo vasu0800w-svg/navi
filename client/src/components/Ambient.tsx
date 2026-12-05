@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 
 interface Particle {
   x: number;
@@ -41,7 +41,7 @@ function createField(width: number, height: number): Particle[] {
   return Array.from({ length: count }, (_, index) => createParticle(width, height, index < trails));
 }
 
-export function Ambient() {
+export const Ambient = memo(function Ambient() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -311,4 +311,4 @@ export function Ambient() {
       <canvas ref={canvasRef} className="block h-full w-full" />
     </div>
   );
-}
+});

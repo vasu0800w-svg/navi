@@ -140,6 +140,25 @@ export const SessionEnvelopeSchema = z.object({
   session: PublicSessionSchema,
 });
 
+const BoundSchema = z.number().int().min(0).max(8);
+
+export const TurnRequestSchema = z
+  .object({
+    message: z.string().max(4000).optional(),
+    proposedIndex: BoundSchema.nullable().optional(),
+    marks: z
+      .object({
+        low: BoundSchema.nullable().optional(),
+        high: BoundSchema.nullable().optional(),
+        mid: BoundSchema.nullable().optional(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    idempotencyKey: z.string().max(200).optional(),
+  })
+  .strict();
+
 export type Misconception = z.infer<typeof MisconceptionSchema>;
 export type VerdictCategory = z.infer<typeof VerdictCategorySchema>;
 export type ActionKind = z.infer<typeof ActionKindSchema>;

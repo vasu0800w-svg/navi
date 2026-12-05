@@ -68,12 +68,16 @@ The suite uses a fake tutor. It does not call Gemini. It covers a complete first
 ## Security and performance
 
 - Session ids are 64 hex characters. Anything else is rejected before the store is touched.
-- Creating a session is limited to 100 requests per client per hour. Turns, Show Solution, and Start New Run share a limit of 60 requests per client per 10 minutes.
-- Request bodies are capped at 32 KB. Learner text is capped at 1,000 characters, and control characters are stripped.
-- Idempotency keys are stored for the current run only, and only the latest eight are kept. Expired sessions are dropped from memory.
+- Creating a session is limited to 100 requests per client per hour. Reading a session is limited to 180 per 10 minutes. Turns, Show Solution, and Start New Run share a limit of 60 per 10 minutes.
+- The server keeps at most 2,000 sessions. A full server answers 503 instead of growing without a bound. Expired sessions are removed.
+- Request bodies are capped at 32 KB and checked with Zod. Learner text is capped at 1,000 characters, and control characters are stripped. A malformed body does not spend a turn.
+- API responses send `Cache-Control: no-store`. Hashed assets are cached for a year. `index.html` is not cached. Responses are compressed.
+- The proxy address is trusted only when `TRUST_PROXY=1`, which the production image sets. A client cannot spoof its address in local mode.
+- Idempotency keys are stored for the current run only, and only the latest eight are kept.
 - Each session handles one request at a time, so a double-click cannot spend two turns.
-- Helmet sets a content security policy, `no-referrer`, and a locked-down permissions policy. The API key is read only on the server.
-- The production image compiles the client and bundles the server, then installs production dependencies only. Hashed assets are cached; `index.html` is not.
+- Helmet sets a content security policy, `no-referrer`, and a locked-down permissions policy. Errors return a short code, not a stack trace. The API key is read only on the server.
+- Gemini replies are capped at 600 output tokens and 12,000 characters. A timeout, an oversized reply, or invalid JSON uses the labelled fallback and does not change the verdict.
+- The production image compiles the client and bundles the server, then installs production dependencies only. Request headers must arrive within 30 seconds.
 - The background animation looks up nearby particles in a spatial grid instead of comparing every pair.
 
 ## Layout
