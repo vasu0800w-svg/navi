@@ -19,7 +19,7 @@ const staticDir =
 const port = Number(process.env.PORT || 8787);
 const app = createApp({ model, staticDir });
 
-app.listen(port, () => {
+app.listen(port, "0.0.0.0", () => {
   console.info(
     JSON.stringify({
       event: "listen",
